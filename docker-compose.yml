@@ -1,0 +1,102 @@
+services:
+  voiceapi:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      HF_TOKEN:
+      HF_HOME: /cache
+    volumes:
+      - ./hf-cache:/cache
+      - ./logs:/app/logs
+    networks:
+      - backendnet
+    labels:
+      - "angie.http.upstreams.backends.port=8000"
+      - "angie.network=backendnet"
+      - "traefik.http.routers.voiceapi.rule=Host(`voice.test`)"
+      - "traefik.http.routers.voiceapi.entrypoints=websecure"
+      - "traefik.http.routers.voiceapi.tls=true"
+      - "traefik.http.services.voiceapi.loadbalancer.server.port=8000"
+      - "traefik.docker.network=backendnet"
+
+  voiceapi-2:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      HF_TOKEN:
+      HF_HOME: /cache
+    volumes:
+      - ./hf-cache:/cache
+      - ./logs:/app/logs
+    profiles:
+      - nginx
+    networks:
+      - backendnet
+
+### Nginx балансировщик
+  nginxproxy:
+    image: nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+    ports:
+      - "8000:8000"
+    profiles:
+      - nginx
+    depends_on:
+      - voiceapi
+      - voiceapi-2
+    networks:
+      - backendnet
+
+### Angie балансировщик
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.2
+    container_name: docker-socket-proxy
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      EVENTS: 1
+    networks:
+      - backendnet
+    profiles:
+      - angie
+
+  angie:
+    image: docker.angie.software/angie:latest
+    volumes:
+      - ./angie/angie.conf:/etc/angie/angie.conf:ro
+      - /etc/angie/ssl:/etc/angie/ssl/:ro
+    ports:
+      - "443:443"
+    profiles:
+      - angie
+    networks:
+      - backendnet
+    depends_on:
+      - docker-socket-proxy
+
+### Traefik балансировщик
+  traefik:
+    image: traefik:v2.11
+    command:
+      - "--providers.docker=true"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+    ports:
+      - "443:443"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    networks:
+      - backendnet
+    profiles:
+      - traefik
+
+networks:
+  backendnet:
+    external: true
