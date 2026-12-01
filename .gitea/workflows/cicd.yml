@@ -1,0 +1,59 @@
+name: Build and Push Docker Image
+
+on:
+  push:
+    branches: [main, master, lab3]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  ci:
+    runs-on: system
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          pip3 install -r requirements.txt
+          pip3 install -r requirements-dev.txt
+
+      - name: Lint with ruff
+        run: |
+          source .venv/bin/activate
+          ruff check .
+
+      - name: Run tests with pytest
+        run: |
+          source .venv/bin/activate
+          pytest
+
+      - name: Configure insecure registry
+        run: |
+          mkdir -p $HOME/.docker
+          echo '{"insecure-registries":["git.bmstu.edu:5000"]}' > $HOME/.docker/config.json
+
+      - name: Login to Registry
+        run: |
+          docker login git.bmstu.edu:5000 -u ${{ secrets.DOCKER_USERNAME }} -p ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and push Docker image
+        env:
+          DOCKER_BUILDKIT: 1
+        run: |
+          IMAGE=$(echo "git.bmstu.edu:5000/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          docker build . -t $IMAGE:latest
+          docker push $IMAGE:latest
+
+  cd:
+    needs: ci
+    runs-on: system
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to srv.bmstu.edu
+        run: |
+          ansible-playbook -i /var/lib/gitea-act/inventory deploy/srv.bmstu.edu.yml

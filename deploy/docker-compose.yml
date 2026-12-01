@@ -1,0 +1,25 @@
+networks:
+  internet:
+    external: true
+
+volumes:
+  hf_cache:
+
+services:
+  voiceapi:
+    image: git.bmstu.edu:5000/vvsten/bmstu_are:latest
+    restart: unless-stopped
+    environment:
+      HF_HOME: /cache
+    volumes:
+      - hf_cache:/cache
+    networks:
+      - internet
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=internet"
+      - "traefik.http.services.voiceapi.loadbalancer.server.port=8000"
+      - "traefik.http.routers.voiceapi.rule=Host(`voiceapi.srv.bmstu.edu`)"
+      - "traefik.http.routers.voiceapi.entrypoints=websecure"
+      - "traefik.http.routers.voiceapi.service=voiceapi"
+      - "traefik.http.routers.voiceapi.tls.certresolver=ca"
