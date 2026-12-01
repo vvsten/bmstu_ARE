@@ -50,6 +50,7 @@ jobs:
           docker push $IMAGE:latest
 
   cd:
+    if: github.ref == 'refs/heads/main'
     needs: ci
     runs-on: system
     env:
