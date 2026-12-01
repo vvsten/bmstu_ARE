@@ -22,4 +22,4 @@ services:
       - "traefik.http.routers.voiceapi.rule=Host(`voiceapi.srv.bmstu.edu`)"
       - "traefik.http.routers.voiceapi.entrypoints=websecure"
       - "traefik.http.routers.voiceapi.service=voiceapi"
-      - "traefik.http.routers.voiceapi.tls.certresolver=ca"
+      - "traefik.http.routers.voiceapi.tls=true"

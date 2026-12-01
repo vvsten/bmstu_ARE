@@ -50,15 +50,32 @@ jobs:
           docker push $IMAGE:latest
 
   cd:
-    if: github.ref == 'refs/heads/main'
     needs: ci
     runs-on: system
     env:
       GIT_SSL_NO_VERIFY: "true"
+      ANSIBLE_HOST_KEY_CHECKING: "False"
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy to srv.bmstu.edu
+      - name: Configure SSH
         run: |
-          ansible-playbook -i /var/lib/gitea-act/inventory deploy/srv.bmstu.edu.yml
+          install -m 700 -d "$GITHUB_WORKSPACE/.ssh"
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > "$GITHUB_WORKSPACE/.ssh/id_ed25519"
+          chmod 600 "$GITHUB_WORKSPACE/.ssh/id_ed25519"
+          ls -l "$GITHUB_WORKSPACE/.ssh/id_ed25519"
+
+      - name: Create Ansible inventory
+        run: |
+          printf '[bmstu.edu]\nsrv.bmstu.edu ansible_user=root ansible_ssh_private_key_file=%s/.ssh/id_ed25519\n' "$GITHUB_WORKSPACE" > inventory.ini
+          cat inventory.ini
+
+      - name: Check Ansible connection
+        run: ansible -i inventory.ini bmstu.edu -m ping
+
+      - name: Deploy to srv.bmstu.edu
+        run: ansible-playbook -i inventory.ini deploy/srv.bmstu.edu.yml
+
+      - name: Verify deployment
+        run: curl -sk https://voiceapi.srv.bmstu.edu/health
