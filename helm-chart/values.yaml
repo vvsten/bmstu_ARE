@@ -1,0 +1,85 @@
+# Default values for audio-transcriber.
+
+# Cluster settings
+cluster:
+  # Name of the KIND cluster
+  name: akub
+  # KIND node image
+  nodeImage: kindest/node:v1.29.2
+  # Port to expose on host
+  hostPort: 8000
+
+# Docker image settings
+image:
+  repository: acme-audio-transcriber
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Deployment settings
+deployment:
+  # Number of replicas
+  replicas: 1
+  # Use hostNetwork (for KIND clusters without Ingress Controller)
+  hostNetwork: true
+
+  # Container resource limits
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 250m
+    limits:
+      memory: 2Gi
+      cpu: 2000m
+
+  # Health check probes
+  livenessProbe:
+    path: /health
+    port: 8000
+    initialDelaySeconds: 30
+    periodSeconds: 30
+    timeoutSeconds: 10
+    failureThreshold: 3
+
+  readinessProbe:
+    path: /ready
+    port: 8000
+    initialDelaySeconds: 60
+    periodSeconds: 15
+    timeoutSeconds: 10
+    failureThreshold: 5
+
+# Service settings
+service:
+  type: ClusterIP
+  port: 8000
+  targetPort: 8000
+
+# Gateway API settings
+gateway:
+  # Enable Gateway API resources (GatewayClass, Gateway, HTTPRoute)
+  enabled: true
+  # Name of the GatewayClass
+  className: kind-gateway
+  # Controller name for GatewayClass
+  controllerName: github.com/kubernetes-sigs/gateway-api/pkg/controller
+  # Gateway name
+  name: audio-gateway
+  # Gateway port
+  port: 8000
+  # HTTPRoute name
+  routeName: audio-route
+  # Path prefix for routing
+  pathPrefix: /
+
+# Namespace
+namespace: audio-service
+
+# Gateway API CRD installation
+gatewayCrd:
+  # Install Gateway API CRDs automatically
+  enabled: true
+  # URL for Gateway API CRDs
+  crdUrl: https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/main/config/crd/standard
+
+# Wait time for KIND cluster readiness (in seconds)
+kindWaitTime: 120s

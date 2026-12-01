@@ -1,0 +1,16 @@
+# В KIND без Ingress Controller Gateway использует hostNetwork поды напрямую
+# Порт 8000 проброшен через extraPortMappings
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: Gateway
+metadata:
+  name: audio-gateway
+  namespace: audio-service
+spec:
+  gatewayClassName: kind-gateway
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8000
+      allowedRoutes:
+        namespaces:
+          from: Same

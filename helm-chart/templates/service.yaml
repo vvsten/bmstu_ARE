@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: audio-transcriber-svc
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: audio-transcriber
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app: audio-transcriber
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      protocol: TCP

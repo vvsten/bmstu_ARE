@@ -1,0 +1,8 @@
+# GatewayClass — определяет контроллер для Gateway
+# В KIND без ingress controller мы используем стандартный класс
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: GatewayClass
+metadata:
+  name: kind-gateway
+spec:
+  controllerName: github.com/kubernetes-sigs/gateway-api/pkg/controller

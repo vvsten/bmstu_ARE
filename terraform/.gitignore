@@ -1,0 +1,13 @@
+# Terraform state files
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Lock file (track in git for teams)
+# .terraform.lock.hcl
+
+# Generated kubeconfig files
+*kubeconfig.yaml
+
+# CLI artefacts
+*.tfvars

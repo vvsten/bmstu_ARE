@@ -1,0 +1,18 @@
+# ClusterIP Service для внутреннего доступа к pod
+# Pod запущен с hostNetwork: true, поэтому сервис — дополнительная абстракция
+apiVersion: v1
+kind: Service
+metadata:
+  name: audio-transcriber-svc
+  namespace: audio-service
+  labels:
+    app: audio-transcriber
+spec:
+  type: ClusterIP
+  selector:
+    app: audio-transcriber
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+      protocol: TCP

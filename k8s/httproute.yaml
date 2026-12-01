@@ -1,0 +1,19 @@
+# HTTPRoute — маршрутизирует запросы к сервису
+# В текущей архитектуре с hostNetwork pod принимает запросы напрямую на порту 8000
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: HTTPRoute
+metadata:
+  name: audio-route
+  namespace: audio-service
+spec:
+  parentRefs:
+    - name: audio-gateway
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: audio-transcriber-svc
+          port: 8000
