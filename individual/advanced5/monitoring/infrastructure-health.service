@@ -1,0 +1,7 @@
+[Unit]
+Description=Проверка состояния инфраструктуры стенда
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/infrastructure-health.sh

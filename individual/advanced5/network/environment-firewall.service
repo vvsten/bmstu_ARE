@@ -1,0 +1,12 @@
+[Unit]
+Description=Изоляция сетевых сегментов dev/staging/prod
+After=network-online.target pve-cluster.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/environment-firewall.sh
+
+[Install]
+WantedBy=multi-user.target

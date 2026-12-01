@@ -1,0 +1,28 @@
+# Отказоустойчивый кластер KIND: 3 control-plane + 2 worker.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: akub-full-ha
+networking:
+  apiServerAddress: "127.0.0.1"
+  apiServerPort: 6445
+  podSubnet: "10.244.0.0/16"
+  serviceSubnet: "10.96.0.0/16"
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.34.0
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 9092
+        protocol: TCP
+  - role: control-plane
+    image: kindest/node:v1.34.0
+  - role: control-plane
+    image: kindest/node:v1.34.0
+  - role: worker
+    image: kindest/node:v1.34.0
+    labels:
+      topology.kubernetes.io/zone: zone-a
+  - role: worker
+    image: kindest/node:v1.34.0
+    labels:
+      topology.kubernetes.io/zone: zone-b

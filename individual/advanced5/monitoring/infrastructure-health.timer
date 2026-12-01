@@ -1,0 +1,11 @@
+[Unit]
+Description=Периодический запуск проверки состояния инфраструктуры
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=infrastructure-health.service
+
+[Install]
+WantedBy=timers.target
