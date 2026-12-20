@@ -9,16 +9,21 @@ metadata:
 data:
   filebeat.yml: |
     filebeat.inputs:
-      - type: log
+      # filestream вместо устаревшего log: Filebeat предупреждает о нём
+      # при каждом старте.
+      - type: filestream
+        id: voiceapi
         enabled: true
         paths:
           - {{ .Values.deployment.logDir }}/voiceapi.log
         # Приложение пишет готовый JSON, поэтому grok-разбор не нужен:
         # поля раскладываются в корень документа как есть.
-        json.keys_under_root: true
-        json.add_error_key: true
-        json.message_key: message
-        json.overwrite_keys: true
+        parsers:
+          - ndjson:
+              target: ""
+              message_key: message
+              add_error_key: true
+              overwrite_keys: true
 
     # Метаданные проставляются одним местом вместо mutate в каждом фильтре
     # Logstash.

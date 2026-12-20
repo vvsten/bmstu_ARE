@@ -86,28 +86,27 @@ data:
       - orgId: 1
         name: voiceapi
         folder: VoiceAPI
-        interval: 1m
+        interval: {{ .Values.alerting.evaluateInterval }}
         rules:
-          - uid: voiceapi-requests-total
-            title: Много обработанных файлов
+          - uid: voiceapi-transcription
+            title: {{ .Values.alerting.ruleTitle }}
             condition: B
-            for: {{ .Values.alerting.pendingPeriod }}
+            # Событие обнаруживается на ближайшей проверке, выдержка не нужна.
+            for: 0s
             annotations:
-              summary: >-
-                Количество обработанных запросов превысило
-                {{ .Values.alerting.requestsThreshold }}
+              summary: Распознан новый аудиофайл
             labels:
               service: voiceapi
             data:
               - refId: A
                 relativeTimeRange:
-                  from: 300
+                  from: 120
                   to: 0
                 datasourceUid: prometheus
                 model:
                   refId: A
                   instant: true
-                  expr: sum({{ .Values.otelCollector.metricNamespace }}_app_requests_total)
+                  expr: sum(increase(app_requests_total[{{ .Values.alerting.lookback }}]))
               - refId: B
                 datasourceUid: __expr__
                 model:
@@ -117,7 +116,7 @@ data:
                   conditions:
                     - evaluator:
                         type: gt
-                        params: [{{ .Values.alerting.requestsThreshold }}]
+                        params: [{{ .Values.alerting.threshold }}]
             noDataState: NoData
             execErrState: Error
 {{- end }}

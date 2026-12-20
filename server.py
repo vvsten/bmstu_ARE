@@ -1,10 +1,8 @@
-import json
 import logging
 import os
 import tempfile
 import threading
 import time
-import uuid
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
@@ -17,27 +15,18 @@ os.makedirs(LOG_DIR, exist_ok=True)
 
 logger = logging.getLogger("voiceapi")
 logger.setLevel(logging.DEBUG)
+# Без этого сообщение обрабатывают и свой, и корневой обработчик,
+# и в Elasticsearch попадают дубликаты событий.
+logger.propagate = False
 
 # stdout handler
 _stdout_handler = logging.StreamHandler()
 _stdout_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
 logger.addHandler(_stdout_handler)
 
-# file handler: JSON-строки, которые читает sidecar Filebeat
+# file handler: JSON-строки, которые читает Filebeat или grok-фильтр Logstash
 _file_handler = logging.FileHandler(f"{LOG_DIR}/voiceapi.log")
-_file_formatter = logging.Formatter(json.dumps({
-    "@timestamp": "%(asctime)s",
-    "logger": "%(name)s",
-    "level": "%(levelname)s",
-    "message": "%(message)s",
-}))
-# Время в ISO 8601 UTC. Формат по умолчанию (с запятой перед миллисекундами)
-# Elasticsearch датой не считает, и тогда @timestamp подменяется временем
-# чтения файла, а не временем события.
-_file_formatter.converter = time.gmtime
-_file_formatter.default_time_format = "%Y-%m-%dT%H:%M:%S"
-_file_formatter.default_msec_format = "%s.%03dZ"
-_file_handler.setFormatter(_file_formatter)
+_file_handler.setFormatter(telemetry.JsonFormatter())
 logger.addHandler(_file_handler)
 
 MODEL_NAME = "ai-sage/GigaAM-Multilingual"
@@ -71,7 +60,7 @@ class TranscriptionResponse(BaseModel):
 telemetry.init_telemetry(app)
 
 model_loader = ModelLoader()
-INSTANCE_ID = str(uuid.uuid4())
+INSTANCE_ID = telemetry.INSTANCE_ID
 
 
 def _load_model_background():
@@ -93,13 +82,11 @@ async def startup_event():
 
 @app.get("/health")
 async def health_check():
-    telemetry.count_request("/health")
     return {"status": "healthy", "loaded": model_loaded, "instance_id": INSTANCE_ID}
 
 
 @app.get("/ready")
 async def ready_check():
-    telemetry.count_request("/ready")
     if model_loader.is_ready:
         return {"status": "ready"}
     raise HTTPException(status_code=503, detail="Model not loaded")
@@ -107,7 +94,6 @@ async def ready_check():
 
 @app.get("/v1/models")
 async def list_models():
-    telemetry.count_request("/v1/models")
     return ModelList(
         data=[
             Model(
@@ -145,8 +131,6 @@ async def create_transcription(
         description="Имя модели для транскрипции",
     ),
 ):
-    telemetry.count_request("/v1/audio/transcriptions")
-
     if model != MODEL_NAME:
         raise HTTPException(status_code=400, detail=f"Model {model} not found")
 
@@ -160,9 +144,26 @@ async def create_transcription(
             temp_path = temp_file.name
 
         try:
+            started = time.perf_counter()
             with telemetry.span("transcription.process") as current:
                 current.set_attribute("audio.filename", file.filename)
-                transcription = model_loader.transcribe(temp_path)
+                # Отдельный интервал самого распознавания: он занимает
+                # основную часть времени запроса.
+                with telemetry.span("model.transcribe"):
+                    transcription = model_loader.transcribe(temp_path)
+            duration_ms = round((time.perf_counter() - started) * 1000, 3)
+
+            telemetry.count_transcription()
+            logger.info(
+                "Transcription done",
+                extra={
+                    "detail": "Transcription done",
+                    "trace_id": telemetry.current_trace_id(),
+                    "status": 200,
+                    "duration_ms": duration_ms,
+                    "audio_filename": file.filename,
+                },
+            )
             logger.debug(f"Transcription result: {transcription}")
             return transcription
         finally:

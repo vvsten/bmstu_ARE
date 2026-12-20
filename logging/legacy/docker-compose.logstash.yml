@@ -36,7 +36,7 @@ services:
       - "12201:12201/udp"
       - "9600:9600"
     volumes:
-      - ./logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ../../monitoring/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
     networks:
       - logging
 

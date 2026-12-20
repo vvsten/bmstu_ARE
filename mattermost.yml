@@ -5,8 +5,9 @@
 # Интерфейс: http://localhost:8065
 
 networks:
-  alerting:
-    name: alerting
+  backendnet:
+    name: backendnet
+    external: true
 
 volumes:
   mattermost_postgres:
@@ -27,7 +28,7 @@ services:
     volumes:
       - mattermost_postgres:/var/lib/postgresql/data
     networks:
-      - alerting
+      - backendnet
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mmuser -d mattermost"]
       interval: 10s
@@ -57,4 +58,4 @@ services:
       - mattermost_config:/mattermost/config
       - mattermost_plugins:/mattermost/plugins
     networks:
-      - alerting
+      - backendnet

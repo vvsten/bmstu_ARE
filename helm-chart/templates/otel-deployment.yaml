@@ -2,24 +2,24 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: otel-collector
+  name: otel
   namespace: {{ .Values.namespace }}
   labels:
-    app: otel-collector
+    app: otel
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: otel-collector
+      app: otel
   template:
     metadata:
       labels:
-        app: otel-collector
+        app: otel
     spec:
       containers:
-        - name: otel-collector
+        - name: otel
           image: "{{ .Values.otelCollector.image.repository }}:{{ .Values.otelCollector.image.tag }}"
-          args: ["--config=/conf/otel-collector-config.yaml"]
+          args: ["--config=/conf/otel-config.yaml"]
           ports:
             - {containerPort: {{ .Values.otelCollector.otlpPort }}, name: otlp-grpc}
             - {containerPort: {{ .Values.otelCollector.metricsPort }}, name: prom-export}
@@ -33,5 +33,5 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: otel-collector-config
+            name: otel-config
 {{- end }}

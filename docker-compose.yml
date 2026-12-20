@@ -6,6 +6,17 @@ services:
     environment:
       HF_TOKEN:
       HF_HOME: /cache
+      # Метрики и трассы уходят в коллектор по имени сервиса в backendnet.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: voiceapi
+      SERVICE_INSTANCE_ID: voiceapi-1
+      LOG_DIR: /app/logs
+    # Стандартные потоки контейнера уходят драйвером GELF в Logstash.
+    logging:
+      driver: gelf
+      options:
+        gelf-address: "udp://127.0.0.1:12201"
+        tag: "voiceapi"
     volumes:
       - ./hf-cache:/cache
       - ./logs:/app/logs
@@ -27,6 +38,17 @@ services:
     environment:
       HF_TOKEN:
       HF_HOME: /cache
+      # Метрики и трассы уходят в коллектор по имени сервиса в backendnet.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: voiceapi
+      SERVICE_INSTANCE_ID: voiceapi-2
+      LOG_DIR: /app/logs
+    # Стандартные потоки контейнера уходят драйвером GELF в Logstash.
+    logging:
+      driver: gelf
+      options:
+        gelf-address: "udp://127.0.0.1:12201"
+        tag: "voiceapi-2"
     volumes:
       - ./hf-cache:/cache
       - ./logs:/app/logs
@@ -99,4 +121,6 @@ services:
 
 networks:
   backendnet:
+    # Явное имя: к этой же сети подключается monitoring.yml.
+    name: backendnet
     external: true

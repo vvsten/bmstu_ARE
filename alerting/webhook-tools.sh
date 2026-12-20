@@ -70,7 +70,7 @@ cmd_post() {
 }
 
 # Образец сообщения Grafana в вебхук N8N: проверяет, что workflow активен
-# и что многострочное поле message не ломает JSON на стороне Mattermost.
+# и что многострочное поле message доходит до Mattermost без ошибок.
 cmd_webhook() {
     [ -f "$PAYLOAD" ] || die "не найден файл $PAYLOAD"
     curl -sS -w '\nHTTP %{http_code}\n' \

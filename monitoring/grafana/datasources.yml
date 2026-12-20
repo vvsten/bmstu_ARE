@@ -1,0 +1,26 @@
+# Адреса — имена сервисов внутри сети backendnet, а не localhost браузера.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686
+
+  - name: Elasticsearch
+    uid: elasticsearch
+    type: elasticsearch
+    access: proxy
+    url: http://elasticsearch:9200
+    database: 'voiceapi-logs-*'
+    jsonData:
+      esVersion: "8.12.0"
+      timeField: "@timestamp"
+      interval: Daily

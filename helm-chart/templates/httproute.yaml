@@ -1,19 +1,24 @@
 {{- if .Values.gateway.enabled }}
+{{- range .Values.gateway.routes }}
+---
 apiVersion: gateway.networking.k8s.io/v1beta1
 kind: HTTPRoute
 metadata:
-  name: {{ .Values.gateway.routeName }}
-  namespace: {{ .Values.namespace }}
+  name: {{ .name }}-route
+  namespace: {{ $.Values.namespace }}
 spec:
   parentRefs:
-    - name: {{ .Values.gateway.name }}
-      sectionName: http
+    - name: {{ $.Values.gateway.name }}
+      sectionName: {{ $.Values.gateway.listenerName }}
+  hostnames:
+    - {{ .host | quote }}
   rules:
     - matches:
         - path:
             type: PathPrefix
-            value: {{ .Values.gateway.pathPrefix }}
+            value: /
       backendRefs:
-        - name: audio-transcriber-svc
-          port: {{ .Values.gateway.port }}
+        - name: {{ .service }}
+          port: {{ .port }}
+{{- end }}
 {{- end }}

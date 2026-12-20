@@ -8,8 +8,9 @@
 # его можно импортировать через Workflows → Import from File.
 
 networks:
-  alerting:
-    name: alerting
+  backendnet:
+    name: backendnet
+    external: true
 
 volumes:
   n8n_data:
@@ -32,4 +33,4 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
     networks:
-      - alerting
+      - backendnet

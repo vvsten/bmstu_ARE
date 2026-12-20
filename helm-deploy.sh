@@ -5,7 +5,7 @@ set -euo pipefail
 CLUSTER_NAME="akub"
 IMAGE_NAME="acme-audio-transcriber:latest"
 CHART_DIR="$(cd "$(dirname "$0")" && pwd)/helm-chart"
-KUBE_NAMESPACE="audio-service"
+KUBE_NAMESPACE="observability"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -45,17 +45,9 @@ nodes:
       - containerPort: 8000
         hostPort: 8000
         protocol: TCP
-      - containerPort: 3000
-        hostPort: 3000
-        protocol: TCP
-      - containerPort: 16686
-        hostPort: 16686
-        protocol: TCP
-      - containerPort: 9090
-        hostPort: 9090
-        protocol: TCP
-      - containerPort: 9200
-        hostPort: 9200
+      # Один проброс на слушатель Gateway: интерфейсы различаются именем хоста.
+      - containerPort: 8080
+        hostPort: 18080
         protocol: TCP
 KINDEOF
 
@@ -68,6 +60,21 @@ info "Установка Gateway API CRD ..."
 kubectl apply -f https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/main/config/crd/standard/gateway.networking.k8s.io_gatewayclasses.yaml
 kubectl apply -f https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/main/config/crd/standard/gateway.networking.k8s.io_gateways.yaml
 kubectl apply -f https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/main/config/crd/standard/gateway.networking.k8s.io_httproutes.yaml
+
+# ── Контроллер Gateway ─────────────────────────────────────────────
+# Traefik обслуживает объекты Gateway API и создаёт GatewayClass traefik.
+info "Установка контроллера Traefik ..."
+helm repo add traefik https://traefik.github.io/charts >/dev/null 2>&1 || true
+helm repo update traefik >/dev/null 2>&1 || true
+helm upgrade --install traefik traefik/traefik \
+    --namespace traefik --create-namespace \
+    --set providers.kubernetesGateway.enabled=true \
+    --set providers.kubernetesIngressRoute.enabled=false \
+    --set gateway.enabled=false \
+    --set "ports.web.port=8080" \
+    --set "ports.web.exposedPort=8080" \
+    --set service.type=NodePort \
+    --wait --timeout 300s
 
 # ── Загрузка образа в кластер ──────────────────────────────────────
 info "Загрузка Docker-образа в кластер ..."
@@ -112,13 +119,14 @@ kubectl get httproute -n "${KUBE_NAMESPACE}"
 
 echo ""
 info "────────────────────────────────────────────────────────────────"
-info "Health:      http://localhost:8000/health"
-info "Swagger UI:   http://localhost:8000/docs"
+info "Все интерфейсы доступны через один проброс порта 18080:"
+info "  VoiceAPI:      http://voiceapi.localhost:18080/docs"
+info "  Grafana:       http://grafana.localhost:18080            (admin/admin)"
+info "  Jaeger:        http://jaeger.localhost:18080"
+info "  Prometheus:    http://prometheus.localhost:18080"
+info "  Elasticsearch: http://elasticsearch.localhost:18080"
 info ""
-info "Наблюдаемость — через port-forward:"
-info "  Prometheus:    kubectl port-forward -n ${KUBE_NAMESPACE} svc/prometheus 9090:9090"
-info "  Grafana:       kubectl port-forward -n ${KUBE_NAMESPACE} svc/grafana 3000:3000   (admin/admin)"
-info "  Jaeger:        kubectl port-forward -n ${KUBE_NAMESPACE} svc/jaeger 16686:16686"
-info "  Elasticsearch: kubectl port-forward -n ${KUBE_NAMESPACE} svc/elasticsearch 9200:9200"
+info "Проброс порта на слушатель Gateway:"
+info "  kubectl port-forward -n traefik svc/traefik 18080:8080"
 info "────────────────────────────────────────────────────────────────"
 echo ""

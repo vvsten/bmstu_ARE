@@ -19,10 +19,11 @@ image:
 deployment:
   # Number of replicas
   replicas: 1
-  # hostNetwork ломает DNS кластера: приложение перестаёт видеть otel-collector.
+  # hostNetwork ломает DNS кластера: приложение перестаёт видеть otel.
   hostNetwork: false
-  # Каталог, куда приложение пишет JSON-лог; его же читает Filebeat.
-  logDir: /var/log/voiceapi
+  # Каталог общего тома: приложение пишет сюда JSON-лог, Filebeat читает.
+  # Тот же путь, что и в Docker Compose.
+  logDir: /app/logs
 
   # Container resource limits
   resources:
@@ -58,23 +59,43 @@ service:
 
 # Gateway API settings
 gateway:
-  # Enable Gateway API resources (GatewayClass, Gateway, HTTPRoute)
   enabled: true
-  # Name of the GatewayClass
-  className: kind-gateway
-  # Controller name for GatewayClass
-  controllerName: github.com/kubernetes-sigs/gateway-api/pkg/controller
-  # Gateway name
-  name: audio-gateway
-  # Gateway port
-  port: 8000
-  # HTTPRoute name
-  routeName: audio-route
-  # Path prefix for routing
-  pathPrefix: /
+  # Контроллером Gateway служит Traefik, он ставится скриптом развёртывания.
+  className: traefik
+  controllerName: traefik.io/gateway-controller
+  # GatewayClass создаёт сам Traefik при установке, поэтому чарт его
+  # не создаёт: два объекта с одним именем конфликтуют.
+  createClass: false
+  name: voiceapi-gateway
+  listenerName: web
+  # Порт слушателя внутри кластера и порт, проброшенный на хост.
+  port: 8080
+  hostPort: 18080
+  # По маршруту на каждый интерфейс: все доступны через один проброс порта.
+  routes:
+    - name: voiceapi
+      host: voiceapi.localhost
+      service: audio-transcriber-svc
+      port: 8000
+    - name: grafana
+      host: grafana.localhost
+      service: grafana
+      port: 3000
+    - name: jaeger
+      host: jaeger.localhost
+      service: jaeger
+      port: 16686
+    - name: prometheus
+      host: prometheus.localhost
+      service: prometheus
+      port: 9090
+    - name: elasticsearch
+      host: elasticsearch.localhost
+      service: elasticsearch
+      port: 9200
 
 # Namespace
-namespace: audio-service
+namespace: observability
 
 # Gateway API CRD installation
 gatewayCrd:
@@ -98,8 +119,9 @@ otelCollector:
   otlpPort: 4317
   metricsPort: 8889
   telemetryPort: 8890
-  # Префикс, который экспортер добавляет к именам метрик.
-  metricNamespace: app
+  # Префикс к именам метрик не добавляется: в Prometheus счётчик должен
+  # называться app_requests_total, как его объявляет приложение.
+  metricNamespace: ""
 
 # Prometheus: скрапит метрики с коллектора.
 prometheus:
@@ -108,7 +130,7 @@ prometheus:
     repository: prom/prometheus
     tag: "v2.51.0"
   port: 9090
-  scrapeInterval: 15s
+  scrapeInterval: 5s
 
 # Jaeger: хранит и показывает трейсы.
 jaeger:
@@ -161,9 +183,12 @@ filebeat:
 # указывает на хост: из KIND он доступен как host.docker.internal.
 alerting:
   enabled: true
-  contactPointName: n8n-webhook
+  contactPointName: Mattermost via n8n
   webhookUrl: http://host.docker.internal:5678/webhook/grafana
-  # Порог: сколько обработанных запросов за период считать поводом для алерта.
-  requestsThreshold: 100
-  # Сколько условие должно держаться перед отправкой.
-  pendingPeriod: 5m
+  ruleTitle: VoiceAPI transcription
+  # Раз в минуту проверяется, вырос ли счётчик за последние две минуты.
+  evaluateInterval: 1m
+  lookback: 2m
+  # increase экстраполирует прирост на границы окна, поэтому достаточно
+  # сравнить результат с нулём.
+  threshold: 0

@@ -42,6 +42,24 @@
               "type": "keyword"
             }
           }
+        },
+        "service_instance_id": {
+          "type": "keyword"
+        },
+        "detail": {
+          "type": "text"
+        },
+        "trace_id": {
+          "type": "keyword"
+        },
+        "status": {
+          "type": "short"
+        },
+        "duration_ms": {
+          "type": "float"
+        },
+        "audio_filename": {
+          "type": "keyword"
         }
       }
     }

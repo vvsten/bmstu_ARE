@@ -17,7 +17,7 @@ spec:
     spec:
       {{- if .Values.deployment.hostNetwork }}
       # Внимание: при hostNetwork приложение теряет DNS кластера
-      # и не может обратиться к otel-collector по имени.
+      # и не может обратиться к otel по имени.
       hostNetwork: true
       {{- end }}
       containers:
@@ -29,7 +29,7 @@ spec:
               value: {{ .Values.deployment.logDir }}
 {{- if .Values.otelCollector.enabled }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: "http://otel-collector:{{ .Values.otelCollector.otlpPort }}"
+              value: "http://otel:{{ .Values.otelCollector.otlpPort }}"
             - name: OTEL_SERVICE_NAME
               value: voiceapi
 {{- end }}
