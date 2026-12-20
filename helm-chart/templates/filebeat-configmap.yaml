@@ -13,18 +13,64 @@ data:
         enabled: true
         paths:
           - {{ .Values.deployment.logDir }}/voiceapi.log
+        # Приложение пишет готовый JSON, поэтому grok-разбор не нужен:
+        # поля раскладываются в корень документа как есть.
         json.keys_under_root: true
         json.add_error_key: true
         json.message_key: message
+        json.overwrite_keys: true
+
+    # Метаданные проставляются одним местом вместо mutate в каждом фильтре
+    # Logstash.
+    processors:
+      - add_fields:
+          target: ""
+          fields:
+            service: {{ .Values.filebeat.serviceName }}
+            environment: {{ .Values.filebeat.environment }}
+      # Сведения о поде берутся из downward API: sidecar-у не нужен доступ
+      # к API кластера, который требует add_kubernetes_metadata.
+      - add_fields:
+          target: kubernetes
+          fields:
+            pod: ${POD_NAME}
+            namespace: ${POD_NAMESPACE}
+            node: ${NODE_NAME}
+      # Поля агента и экосистемы раздувают документ и в дашбордах не нужны.
+      - drop_fields:
+          fields: ["agent.ephemeral_id", "agent.id", "ecs.version", "input.type"]
+          ignore_missing: true
 
     output.elasticsearch:
       hosts: ["http://elasticsearch:{{ .Values.elasticsearch.port }}"]
+{{- if .Values.elasticsearch.ilm.enabled }}
+      # Пишем в write-алиас, которым управляет ILM. Указывать его явно
+      # обязательно: из setup.ilm.rollover_alias имя индекса не выводится,
+      # и записи уходят в стандартный filebeat-<версия> мимо политики.
+      index: "{{ .Values.elasticsearch.indexPrefix }}"
+{{- else }}
       index: "{{ .Values.elasticsearch.indexPrefix }}-%{+yyyy.MM.dd}"
+{{- end }}
 
-    # При изменённом имени индекса Filebeat требует явный шаблон,
+{{- if .Values.elasticsearch.ilm.enabled }}
+    # Rollover и удаление старых индексов ведёт сам Elasticsearch по политике,
+    # которую накатывает Job из elasticsearch-ilm-job.yaml.
+    setup.ilm.enabled: true
+    setup.ilm.policy_name: "{{ .Values.elasticsearch.ilm.policyName }}"
+    setup.ilm.rollover_alias: "{{ .Values.elasticsearch.indexPrefix }}"
+    setup.ilm.pattern: "{000001}"
+    # Политику создаёт Job, иначе Filebeat перезапишет её своей стандартной.
+    setup.ilm.overwrite: false
+    setup.template.name: "{{ .Values.elasticsearch.indexPrefix }}"
+    setup.template.pattern: "{{ .Values.elasticsearch.indexPrefix }}-*"
+    setup.template.enabled: true
+    setup.template.overwrite: false
+{{- else }}
+    # При нестандартном имени индекса Filebeat требует явный шаблон,
     # иначе падает на старте.
     setup.template.name: "{{ .Values.elasticsearch.indexPrefix }}"
     setup.template.pattern: "{{ .Values.elasticsearch.indexPrefix }}-*"
     setup.template.enabled: false
     setup.ilm.enabled: false
+{{- end }}
 {{- end }}

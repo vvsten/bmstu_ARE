@@ -7,6 +7,19 @@ metadata:
   labels:
     app: grafana
 data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: voiceapi
+        orgId: 1
+        type: file
+        disableDeletion: false
+        updateIntervalSeconds: 30
+        allowUiUpdates: true
+        options:
+          path: /var/lib/grafana/dashboards
+          foldersFromFilesStructure: false
+
   datasources.yaml: |
     apiVersion: 1
     datasources:
@@ -30,10 +43,19 @@ data:
         type: elasticsearch
         access: proxy
         url: http://elasticsearch:{{ .Values.elasticsearch.port }}
+        # Индексы именуются алиасом с порядковым номером, а не датой,
+        # поэтому интервал не задаётся: подходит один паттерн.
+        database: '{{ .Values.elasticsearch.indexPrefix }}-*'
         jsonData:
           esVersion: "8.12.0"
           timeField: "@timestamp"
-        database: '{{ .Values.elasticsearch.indexPrefix }}-*'
+          timeInterval: "30s"
+          maxConcurrentShardRequests: 5
+{{- if .Values.elasticsearch.ilm.enabled }}
+          interval: ""
+{{- else }}
+          interval: Daily
+{{- end }}
 {{- if .Values.alerting.enabled }}
 
   contact-points.yaml: |

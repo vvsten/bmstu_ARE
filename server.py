@@ -3,6 +3,7 @@ import logging
 import os
 import tempfile
 import threading
+import time
 import uuid
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -22,14 +23,21 @@ _stdout_handler = logging.StreamHandler()
 _stdout_handler.setFormatter(logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s"))
 logger.addHandler(_stdout_handler)
 
-# file handler (for Logstash)
+# file handler: JSON-строки, которые читает sidecar Filebeat
 _file_handler = logging.FileHandler(f"{LOG_DIR}/voiceapi.log")
-_file_handler.setFormatter(logging.Formatter(json.dumps({
+_file_formatter = logging.Formatter(json.dumps({
     "@timestamp": "%(asctime)s",
     "logger": "%(name)s",
     "level": "%(levelname)s",
     "message": "%(message)s",
-})))
+}))
+# Время в ISO 8601 UTC. Формат по умолчанию (с запятой перед миллисекундами)
+# Elasticsearch датой не считает, и тогда @timestamp подменяется временем
+# чтения файла, а не временем события.
+_file_formatter.converter = time.gmtime
+_file_formatter.default_time_format = "%Y-%m-%dT%H:%M:%S"
+_file_formatter.default_msec_format = "%s.%03dZ"
+_file_handler.setFormatter(_file_formatter)
 logger.addHandler(_file_handler)
 
 MODEL_NAME = "ai-sage/GigaAM-Multilingual"

@@ -1,0 +1,58 @@
+# Стек сбора логов ДО миграции: приложение -> GELF -> Logstash -> Elasticsearch.
+# Оставлен для замеров ресурсопотребления в сравнении с Filebeat.
+#
+# Запуск:  docker compose -f logging/legacy/docker-compose.logstash.yml up -d
+
+networks:
+  logging:
+    name: logging
+
+volumes:
+  es_legacy_data:
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+    container_name: logstash-elasticsearch
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9201:9200"
+    volumes:
+      - es_legacy_data:/usr/share/elasticsearch/data
+    networks:
+      - logging
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.12.0
+    container_name: logstash
+    depends_on:
+      - elasticsearch
+    environment:
+      LS_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "12201:12201/udp"
+      - "9600:9600"
+    volumes:
+      - ./logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+    networks:
+      - logging
+
+  # Приложение отдавало логи драйвером GELF, а не файлом: при недоступном
+  # Logstash контейнер не стартовал вовсе — это одна из причин миграции.
+  voiceapi:
+    image: acme-audio-transcriber:latest
+    container_name: voiceapi-legacy
+    depends_on:
+      - logstash
+    ports:
+      - "8001:8000"
+    logging:
+      driver: gelf
+      options:
+        gelf-address: "udp://localhost:12201"
+        tag: "voiceapi"
+    networks:
+      - logging

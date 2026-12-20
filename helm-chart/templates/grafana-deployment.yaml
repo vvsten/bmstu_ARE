@@ -27,6 +27,8 @@ spec:
             - {containerPort: {{ .Values.grafana.port }}, name: http}
           volumeMounts:
             - {name: datasources, mountPath: /etc/grafana/provisioning/datasources}
+            - {name: dashboard-provider, mountPath: /etc/grafana/provisioning/dashboards}
+            - {name: dashboards, mountPath: /var/lib/grafana/dashboards}
 {{- if .Values.alerting.enabled }}
             - {name: alerting,    mountPath: /etc/grafana/provisioning/alerting}
 {{- end }}
@@ -44,6 +46,14 @@ spec:
             name: grafana-provisioning
             items:
               - {key: datasources.yaml, path: datasources.yaml}
+        - name: dashboard-provider
+          configMap:
+            name: grafana-provisioning
+            items:
+              - {key: dashboards.yaml, path: dashboards.yaml}
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
 {{- if .Values.alerting.enabled }}
         - name: alerting
           configMap:

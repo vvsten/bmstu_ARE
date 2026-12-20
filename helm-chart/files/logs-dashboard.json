@@ -1,0 +1,107 @@
+{
+  "title": "VoiceAPI — логи",
+  "uid": "voiceapi-logs",
+  "tags": ["voiceapi", "logs"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "level",
+        "type": "custom",
+        "label": "Уровень",
+        "multi": true,
+        "includeAll": true,
+        "current": { "text": "All", "value": "$__all" },
+        "options": [
+          { "text": "DEBUG", "value": "DEBUG", "selected": false },
+          { "text": "INFO", "value": "INFO", "selected": false },
+          { "text": "WARNING", "value": "WARNING", "selected": false },
+          { "text": "ERROR", "value": "ERROR", "selected": false }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Записей в минуту по уровням",
+      "datasource": { "type": "elasticsearch", "uid": "elasticsearch" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "service:voiceapi",
+          "metrics": [{ "id": "1", "type": "count" }],
+          "bucketAggs": [
+            {
+              "id": "3",
+              "type": "terms",
+              "field": "level",
+              "settings": { "size": "10", "order": "desc", "orderBy": "_count" }
+            },
+            {
+              "id": "2",
+              "type": "date_histogram",
+              "field": "@timestamp",
+              "settings": { "interval": "1m" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Ошибок за период",
+      "datasource": { "type": "elasticsearch", "uid": "elasticsearch" },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "service:voiceapi AND level:ERROR",
+          "metrics": [{ "id": "1", "type": "count" }],
+          "bucketAggs": []
+        }
+      ]
+    },
+    {
+      "type": "piechart",
+      "title": "Распределение по уровням",
+      "datasource": { "type": "elasticsearch", "uid": "elasticsearch" },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "service:voiceapi",
+          "metrics": [{ "id": "1", "type": "count" }],
+          "bucketAggs": [
+            {
+              "id": "2",
+              "type": "terms",
+              "field": "level",
+              "settings": { "size": "10", "order": "desc", "orderBy": "_count" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "logs",
+      "title": "Поток логов",
+      "datasource": { "type": "elasticsearch", "uid": "elasticsearch" },
+      "gridPos": { "h": 12, "w": 12, "x": 12, "y": 8 },
+      "options": { "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "service:voiceapi AND level:($level)",
+          "metrics": [{ "id": "1", "type": "logs", "settings": { "limit": "200" } }],
+          "bucketAggs": []
+        }
+      ]
+    }
+  ]
+}

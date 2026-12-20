@@ -1,0 +1,82 @@
+{{- if and .Values.elasticsearch.enabled .Values.elasticsearch.ilm.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: elasticsearch-ilm
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: elasticsearch
+data:
+  ilm-policy.json: |
+{{ .Files.Get "files/ilm-policy.json" | indent 4 }}
+  index-template.json: |
+{{ .Files.Get "files/index-template.json" | indent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: elasticsearch-ilm-setup
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: elasticsearch
+  annotations:
+    # Накатывается после установки чарта и при каждом обновлении.
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app: elasticsearch-ilm-setup
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: ilm-setup
+          image: curlimages/curl:8.6.0
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              ES="http://elasticsearch:{{ .Values.elasticsearch.port }}"
+              ALIAS="{{ .Values.elasticsearch.indexPrefix }}"
+              POLICY="{{ .Values.elasticsearch.ilm.policyName }}"
+
+              echo "Ожидание Elasticsearch..."
+              until curl -sf "$ES/_cluster/health?wait_for_status=yellow&timeout=5s" >/dev/null; do
+                echo "  ещё не готов"; sleep 5
+              done
+
+              echo "Политика $POLICY"
+              curl -sf -X PUT "$ES/_ilm/policy/$POLICY" \
+                -H 'Content-Type: application/json' \
+                --data-binary @/conf/ilm-policy.json
+
+              echo "Шаблон индекса $ALIAS"
+              curl -sf -X PUT "$ES/_index_template/$ALIAS" \
+                -H 'Content-Type: application/json' \
+                --data-binary @/conf/index-template.json
+
+              # Первый индекс и алиас для записи: без них rollover не с чего
+              # начинать, а Filebeat не может писать в алиас.
+              if ! curl -sf -o /dev/null "$ES/_alias/$ALIAS"; then
+                echo "Создание $ALIAS-000001 и алиаса для записи"
+                curl -sf -X PUT "$ES/$ALIAS-000001" \
+                  -H 'Content-Type: application/json' \
+                  -d "{\"aliases\":{\"$ALIAS\":{\"is_write_index\":true}}}"
+              else
+                echo "Алиас $ALIAS уже существует"
+              fi
+
+              echo "Проверка"
+              curl -sf "$ES/_ilm/policy/$POLICY" >/dev/null && echo "Политика активна"
+      volumes:
+        - name: config
+          configMap:
+            name: elasticsearch-ilm
+{{- end }}

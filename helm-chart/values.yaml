@@ -140,6 +140,11 @@ elasticsearch:
   jvmHeapSize: 512m
   discoveryType: single-node
   indexPrefix: voiceapi-logs
+  # Жизненный цикл индексов вместо ежедневных индексов с датой в имени:
+  # rollover по 5 ГБ или суткам, затем shrink, затем удаление.
+  ilm:
+    enabled: true
+    policyName: voiceapi-logs-policy
 
 # Filebeat: sidecar, читает лог приложения и шлёт в Elasticsearch.
 filebeat:
@@ -147,6 +152,9 @@ filebeat:
   image:
     repository: docker.elastic.co/beats/filebeat
     tag: "8.12.0"
+  # Метаданные, которые processors добавляют к каждой записи.
+  serviceName: voiceapi
+  environment: production
 
 # Алертинг: Grafana -> вебхук N8N -> Mattermost.
 # N8N и Mattermost живут в docker compose вне кластера, поэтому адрес
