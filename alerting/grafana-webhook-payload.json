@@ -1,0 +1,49 @@
+{
+  "_comment": "Формат сообщения, которое Grafana Unified Alerting шлёт POST-ом на contact point типа webhook. Этот файл — реальный образец для отладки: его можно отправить в N8N скриптом webhook-tools.sh, не дожидаясь срабатывания правила.",
+  "receiver": "n8n-webhook",
+  "status": "firing",
+  "orgId": 1,
+  "version": "1",
+  "groupKey": "{}/{}:{alertname=\"Много обработанных файлов\"}",
+  "truncatedAlerts": 0,
+  "title": "[FIRING:1] Много обработанных файлов (voiceapi)",
+  "state": "alerting",
+  "message": "**Firing**\n\nValue: A=142\nLabels:\n - alertname = Много обработанных файлов\n - grafana_folder = VoiceAPI\n - service = voiceapi\nAnnotations:\n - summary = Количество обработанных запросов превысило 100\n",
+  "externalURL": "http://localhost:3000/",
+  "groupLabels": {
+    "alertname": "Много обработанных файлов"
+  },
+  "commonLabels": {
+    "alertname": "Много обработанных файлов",
+    "grafana_folder": "VoiceAPI",
+    "service": "voiceapi"
+  },
+  "commonAnnotations": {
+    "summary": "Количество обработанных запросов превысило 100"
+  },
+  "alerts": [
+    {
+      "status": "firing",
+      "fingerprint": "a1b2c3d4e5f60718",
+      "startsAt": "2025-12-20T12:34:56.789Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://localhost:3000/alerting/grafana/voiceapi-requests-total/view",
+      "silenceURL": "http://localhost:3000/alerting/silence/new?alertmanager=grafana",
+      "dashboardURL": "",
+      "panelURL": "",
+      "labels": {
+        "alertname": "Много обработанных файлов",
+        "grafana_folder": "VoiceAPI",
+        "service": "voiceapi"
+      },
+      "annotations": {
+        "summary": "Количество обработанных запросов превысило 100"
+      },
+      "values": {
+        "A": 142,
+        "B": 1
+      },
+      "valueString": "[ var='A' labels={} value=142 ], [ var='B' labels={} value=1 ]"
+    }
+  ]
+}
