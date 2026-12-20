@@ -1,0 +1,44 @@
+{{- if .Values.otelCollector.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: otel-collector
+data:
+  otel-collector-config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:{{ .Values.otelCollector.otlpPort }}
+
+    processors:
+      batch: {}
+
+    exporters:
+      prometheus:
+        endpoint: "0.0.0.0:{{ .Values.otelCollector.metricsPort }}"
+        namespace: {{ .Values.otelCollector.metricNamespace }}
+      otlp/jaeger:
+        endpoint: jaeger:{{ .Values.jaeger.collectorGRPCPort }}
+        tls:
+          insecure: true
+      logging:
+        loglevel: warn
+
+    service:
+      telemetry:
+        metrics:
+          address: ":{{ .Values.otelCollector.telemetryPort }}"
+      pipelines:
+        metrics:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [prometheus, logging]
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [otlp/jaeger, logging]
+{{- end }}

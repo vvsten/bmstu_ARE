@@ -1,0 +1,43 @@
+{{- if .Values.elasticsearch.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: elasticsearch
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: elasticsearch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: elasticsearch
+  template:
+    metadata:
+      labels:
+        app: elasticsearch
+    spec:
+      containers:
+        - name: elasticsearch
+          image: "{{ .Values.elasticsearch.image.repository }}:{{ .Values.elasticsearch.image.tag }}"
+          env:
+            - {name: discovery.type,         value: "{{ .Values.elasticsearch.discoveryType }}"}
+            - {name: xpack.security.enabled, value: "false"}
+            # Формат важен: -X512m вместо -Xms512m роняет JVM при старте.
+            - name: ES_JAVA_OPTS
+              value: "-Xms{{ .Values.elasticsearch.jvmHeapSize }} -Xmx{{ .Values.elasticsearch.jvmHeapSize }}"
+          ports:
+            - {containerPort: {{ .Values.elasticsearch.port }}, name: http}
+          readinessProbe:
+            httpGet: {path: /_cluster/health, port: {{ .Values.elasticsearch.port }}}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 30
+          resources:
+            requests: {memory: 1Gi, cpu: 200m}
+            limits:   {memory: 2Gi, cpu: 1000m}
+          volumeMounts:
+            - {name: data, mountPath: /usr/share/elasticsearch/data}
+      volumes:
+        - name: data
+          emptyDir: {}
+{{- end }}

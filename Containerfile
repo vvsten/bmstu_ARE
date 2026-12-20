@@ -33,7 +33,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY requirements-dev.txt .
 RUN pip install --no-cache-dir -r requirements-dev.txt
 
-COPY server.py model_loader.py voicegen.py ./
+COPY server.py model_loader.py telemetry.py voicegen.py ./
 COPY tests/ ./tests/
 
 EXPOSE 8000

@@ -1,0 +1,31 @@
+{{- if .Values.jaeger.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: jaeger
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jaeger
+  template:
+    metadata:
+      labels:
+        app: jaeger
+    spec:
+      containers:
+        - name: jaeger
+          image: "{{ .Values.jaeger.image.repository }}:{{ .Values.jaeger.image.tag }}"
+          env:
+            - {name: COLLECTOR_OTLP_ENABLED, value: "true"}
+            - {name: SPAN_STORAGE_TYPE,      value: "{{ .Values.jaeger.storageType }}"}
+          ports:
+            - {containerPort: {{ .Values.jaeger.queryPort }},        name: query}
+            - {containerPort: {{ .Values.jaeger.collectorGRPCPort }}, name: otlp-grpc}
+          resources:
+            requests: {memory: 256Mi, cpu: 100m}
+            limits:   {memory: 1Gi,   cpu: 500m}
+{{- end }}

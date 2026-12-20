@@ -16,16 +16,30 @@ spec:
         app: audio-transcriber
     spec:
       {{- if .Values.deployment.hostNetwork }}
+      # Внимание: при hostNetwork приложение теряет DNS кластера
+      # и не может обратиться к otel-collector по имени.
       hostNetwork: true
       {{- end }}
       containers:
         - name: audio-transcriber
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: LOG_DIR
+              value: {{ .Values.deployment.logDir }}
+{{- if .Values.otelCollector.enabled }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-collector:{{ .Values.otelCollector.otlpPort }}"
+            - name: OTEL_SERVICE_NAME
+              value: voiceapi
+{{- end }}
           ports:
             - containerPort: {{ .Values.service.targetPort }}
               name: http
               protocol: TCP
+          volumeMounts:
+            - name: logs
+              mountPath: {{ .Values.deployment.logDir }}
           resources:
             requests:
               memory: {{ .Values.deployment.resources.requests.memory }}
@@ -49,3 +63,30 @@ spec:
             periodSeconds: {{ .Values.deployment.readinessProbe.periodSeconds }}
             timeoutSeconds: {{ .Values.deployment.readinessProbe.timeoutSeconds }}
             failureThreshold: {{ .Values.deployment.readinessProbe.failureThreshold }}
+{{- if .Values.filebeat.enabled }}
+        # Sidecar: читает файл лога из общего тома и шлёт строки в Elasticsearch.
+        - name: filebeat
+          image: "{{ .Values.filebeat.image.repository }}:{{ .Values.filebeat.image.tag }}"
+          args: ["-e", "-c", "/usr/share/filebeat/filebeat.yml"]
+          securityContext:
+            runAsUser: 0
+            privileged: true
+          volumeMounts:
+            - name: logs
+              mountPath: {{ .Values.deployment.logDir }}
+            # Именно subPath: смонтированный каталогом конфиг Filebeat не видит.
+            - name: filebeat-config
+              mountPath: /usr/share/filebeat/filebeat.yml
+              subPath: filebeat.yml
+          resources:
+            requests: {memory: 128Mi, cpu: 50m}
+            limits:   {memory: 512Mi, cpu: 300m}
+{{- end }}
+      volumes:
+        - name: logs
+          emptyDir: {}
+{{- if .Values.filebeat.enabled }}
+        - name: filebeat-config
+          configMap:
+            name: filebeat-config
+{{- end }}

@@ -1,0 +1,15 @@
+{{- if .Values.jaeger.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: jaeger
+spec:
+  selector:
+    app: jaeger
+  ports:
+    - {name: query,     port: {{ .Values.jaeger.queryPort }},         targetPort: {{ .Values.jaeger.queryPort }}}
+    - {name: otlp-grpc, port: {{ .Values.jaeger.collectorGRPCPort }}, targetPort: {{ .Values.jaeger.collectorGRPCPort }}}
+{{- end }}

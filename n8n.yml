@@ -1,0 +1,35 @@
+# N8N — прослойка между Grafana и Mattermost: принимает вебхук Grafana,
+# приводит его к формату Mattermost API и отправляет сообщение в канал.
+#
+# Запуск:  docker compose -f n8n.yml up -d
+# Интерфейс: http://localhost:5678
+#
+# Готовый workflow лежит в alerting/n8n/grafana-to-mattermost.json —
+# его можно импортировать через Workflows → Import from File.
+
+networks:
+  alerting:
+    name: alerting
+
+volumes:
+  n8n_data:
+
+services:
+  n8n:
+    image: n8nio/n8n:1.64.0
+    container_name: n8n
+    restart: unless-stopped
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678/
+      GENERIC_TIMEZONE: Europe/Moscow
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_RUNNERS_ENABLED: "true"
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - alerting

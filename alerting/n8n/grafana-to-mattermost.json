@@ -1,0 +1,43 @@
+{
+  "name": "Grafana -> Mattermost",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "grafana",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-grafana",
+      "name": "Webhook Grafana",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "grafana"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mattermost:8065/api/v4/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"channel_id\": \"ЗАМЕНИТЕ_НА_ID_КАНАЛА_TOWN_SQUARE\",\n  \"message\": \"{{ $json.body.message.replace(/\\n/g, '\\\\n') }}\"\n}",
+        "options": {}
+      },
+      "id": "post-mattermost",
+      "name": "Post to Mattermost",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Grafana": {
+      "main": [[{ "node": "Post to Mattermost", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

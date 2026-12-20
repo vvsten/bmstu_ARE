@@ -1,0 +1,30 @@
+{{- if .Values.filebeat.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebeat-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: filebeat
+data:
+  filebeat.yml: |
+    filebeat.inputs:
+      - type: log
+        enabled: true
+        paths:
+          - {{ .Values.deployment.logDir }}/voiceapi.log
+        json.keys_under_root: true
+        json.add_error_key: true
+        json.message_key: message
+
+    output.elasticsearch:
+      hosts: ["http://elasticsearch:{{ .Values.elasticsearch.port }}"]
+      index: "{{ .Values.elasticsearch.indexPrefix }}-%{+yyyy.MM.dd}"
+
+    # При изменённом имени индекса Filebeat требует явный шаблон,
+    # иначе падает на старте.
+    setup.template.name: "{{ .Values.elasticsearch.indexPrefix }}"
+    setup.template.pattern: "{{ .Values.elasticsearch.indexPrefix }}-*"
+    setup.template.enabled: false
+    setup.ilm.enabled: false
+{{- end }}

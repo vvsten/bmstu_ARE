@@ -19,8 +19,10 @@ image:
 deployment:
   # Number of replicas
   replicas: 1
-  # Use hostNetwork (for KIND clusters without Ingress Controller)
-  hostNetwork: true
+  # hostNetwork ломает DNS кластера: приложение перестаёт видеть otel-collector.
+  hostNetwork: false
+  # Каталог, куда приложение пишет JSON-лог; его же читает Filebeat.
+  logDir: /var/log/voiceapi
 
   # Container resource limits
   resources:
@@ -28,14 +30,14 @@ deployment:
       memory: 256Mi
       cpu: 250m
     limits:
-      memory: 2Gi
+      memory: 4Gi
       cpu: 2000m
 
   # Health check probes
   livenessProbe:
     path: /health
     port: 8000
-    initialDelaySeconds: 30
+    initialDelaySeconds: 180
     periodSeconds: 30
     timeoutSeconds: 10
     failureThreshold: 3
@@ -43,7 +45,7 @@ deployment:
   readinessProbe:
     path: /ready
     port: 8000
-    initialDelaySeconds: 60
+    initialDelaySeconds: 180
     periodSeconds: 15
     timeoutSeconds: 10
     failureThreshold: 5
@@ -83,3 +85,77 @@ gatewayCrd:
 
 # Wait time for KIND cluster readiness (in seconds)
 kindWaitTime: 120s
+
+# ── Наблюдаемость ───────────────────────────────────────────────────
+
+# OTEL Collector: принимает OTLP от приложения, отдаёт метрики Prometheus
+# и пересылает трейсы в Jaeger.
+otelCollector:
+  enabled: true
+  image:
+    repository: otel/opentelemetry-collector-contrib
+    tag: "0.101.0"
+  otlpPort: 4317
+  metricsPort: 8889
+  telemetryPort: 8890
+  # Префикс, который экспортер добавляет к именам метрик.
+  metricNamespace: app
+
+# Prometheus: скрапит метрики с коллектора.
+prometheus:
+  enabled: true
+  image:
+    repository: prom/prometheus
+    tag: "v2.51.0"
+  port: 9090
+  scrapeInterval: 15s
+
+# Jaeger: хранит и показывает трейсы.
+jaeger:
+  enabled: true
+  image:
+    repository: jaegertracing/all-in-one
+    tag: "1.58"
+  queryPort: 16686
+  collectorGRPCPort: 4317
+  storageType: memory
+
+# Grafana: единая точка просмотра метрик, трейсов и логов.
+grafana:
+  enabled: true
+  image:
+    repository: grafana/grafana
+    tag: "10.3.3"
+  port: 3000
+  adminUser: admin
+  adminPassword: admin
+
+# Elasticsearch: хранилище логов.
+elasticsearch:
+  enabled: true
+  image:
+    repository: docker.elastic.co/elasticsearch/elasticsearch
+    tag: "8.12.0"
+  port: 9200
+  jvmHeapSize: 512m
+  discoveryType: single-node
+  indexPrefix: voiceapi-logs
+
+# Filebeat: sidecar, читает лог приложения и шлёт в Elasticsearch.
+filebeat:
+  enabled: true
+  image:
+    repository: docker.elastic.co/beats/filebeat
+    tag: "8.12.0"
+
+# Алертинг: Grafana -> вебхук N8N -> Mattermost.
+# N8N и Mattermost живут в docker compose вне кластера, поэтому адрес
+# указывает на хост: из KIND он доступен как host.docker.internal.
+alerting:
+  enabled: true
+  contactPointName: n8n-webhook
+  webhookUrl: http://host.docker.internal:5678/webhook/grafana
+  # Порог: сколько обработанных запросов за период считать поводом для алерта.
+  requestsThreshold: 100
+  # Сколько условие должно держаться перед отправкой.
+  pendingPeriod: 5m

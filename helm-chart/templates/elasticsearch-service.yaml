@@ -1,0 +1,14 @@
+{{- if .Values.elasticsearch.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: elasticsearch
+spec:
+  selector:
+    app: elasticsearch
+  ports:
+    - {name: http, port: {{ .Values.elasticsearch.port }}, targetPort: {{ .Values.elasticsearch.port }}}
+{{- end }}

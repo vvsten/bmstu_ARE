@@ -1,0 +1,37 @@
+{{- if .Values.otelCollector.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: otel-collector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: otel-collector
+  template:
+    metadata:
+      labels:
+        app: otel-collector
+    spec:
+      containers:
+        - name: otel-collector
+          image: "{{ .Values.otelCollector.image.repository }}:{{ .Values.otelCollector.image.tag }}"
+          args: ["--config=/conf/otel-collector-config.yaml"]
+          ports:
+            - {containerPort: {{ .Values.otelCollector.otlpPort }}, name: otlp-grpc}
+            - {containerPort: {{ .Values.otelCollector.metricsPort }}, name: prom-export}
+            - {containerPort: {{ .Values.otelCollector.telemetryPort }}, name: self-metrics}
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+          resources:
+            requests: {memory: 128Mi, cpu: 100m}
+            limits:   {memory: 512Mi, cpu: 500m}
+      volumes:
+        - name: config
+          configMap:
+            name: otel-collector-config
+{{- end }}

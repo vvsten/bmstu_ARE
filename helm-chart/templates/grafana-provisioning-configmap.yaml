@@ -1,0 +1,102 @@
+{{- if .Values.grafana.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: grafana
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus:{{ .Values.prometheus.port }}
+        isDefault: true
+
+      - name: Jaeger
+        uid: jaeger
+        type: jaeger
+        access: proxy
+        url: http://jaeger:{{ .Values.jaeger.queryPort }}
+        jsonData:
+          tracingUrl: "/trace/"
+
+      - name: Elasticsearch
+        uid: elasticsearch
+        type: elasticsearch
+        access: proxy
+        url: http://elasticsearch:{{ .Values.elasticsearch.port }}
+        jsonData:
+          esVersion: "8.12.0"
+          timeField: "@timestamp"
+        database: '{{ .Values.elasticsearch.indexPrefix }}-*'
+{{- if .Values.alerting.enabled }}
+
+  contact-points.yaml: |
+    apiVersion: 1
+    contactPoints:
+      - orgId: 1
+        name: {{ .Values.alerting.contactPointName }}
+        receivers:
+          - uid: n8n-webhook-receiver
+            type: webhook
+            settings:
+              url: {{ .Values.alerting.webhookUrl }}
+              httpMethod: POST
+
+  policies.yaml: |
+    apiVersion: 1
+    policies:
+      - orgId: 1
+        receiver: {{ .Values.alerting.contactPointName }}
+        group_by: ['alertname']
+        group_wait: 30s
+        group_interval: 1m
+        repeat_interval: 1h
+
+  rules.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: voiceapi
+        folder: VoiceAPI
+        interval: 1m
+        rules:
+          - uid: voiceapi-requests-total
+            title: Много обработанных файлов
+            condition: B
+            for: {{ .Values.alerting.pendingPeriod }}
+            annotations:
+              summary: >-
+                Количество обработанных запросов превысило
+                {{ .Values.alerting.requestsThreshold }}
+            labels:
+              service: voiceapi
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 300
+                  to: 0
+                datasourceUid: prometheus
+                model:
+                  refId: A
+                  instant: true
+                  expr: sum({{ .Values.otelCollector.metricNamespace }}_app_requests_total)
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  refId: B
+                  type: threshold
+                  expression: A
+                  conditions:
+                    - evaluator:
+                        type: gt
+                        params: [{{ .Values.alerting.requestsThreshold }}]
+            noDataState: NoData
+            execErrState: Error
+{{- end }}
+{{- end }}

@@ -45,6 +45,18 @@ nodes:
       - containerPort: 8000
         hostPort: 8000
         protocol: TCP
+      - containerPort: 3000
+        hostPort: 3000
+        protocol: TCP
+      - containerPort: 16686
+        hostPort: 16686
+        protocol: TCP
+      - containerPort: 9090
+        hostPort: 9090
+        protocol: TCP
+      - containerPort: 9200
+        hostPort: 9200
+        protocol: TCP
 KINDEOF
 
 kind create cluster --name "${CLUSTER_NAME}" --image kindest/node:v1.29.2 --wait 120s --config "${KIND_CONFIG}"
@@ -77,7 +89,7 @@ helm upgrade --install audio-transcriber "${CHART_DIR}" \
     --create-namespace \
     --set image.repository="${IMAGE_NAME%:*}" \
     --set image.tag="${IMAGE_NAME##*:}" \
-    --wait --timeout 300s
+    --wait --timeout 900s
 
 info "Развёртывание завершено."
 
@@ -100,7 +112,13 @@ kubectl get httproute -n "${KUBE_NAMESPACE}"
 
 echo ""
 info "────────────────────────────────────────────────────────────────"
-info "Health:  http://localhost:8000/health"
-info "Swagger UI:           http://localhost:8000/docs"
+info "Health:      http://localhost:8000/health"
+info "Swagger UI:   http://localhost:8000/docs"
+info ""
+info "Наблюдаемость — через port-forward:"
+info "  Prometheus:    kubectl port-forward -n ${KUBE_NAMESPACE} svc/prometheus 9090:9090"
+info "  Grafana:       kubectl port-forward -n ${KUBE_NAMESPACE} svc/grafana 3000:3000   (admin/admin)"
+info "  Jaeger:        kubectl port-forward -n ${KUBE_NAMESPACE} svc/jaeger 16686:16686"
+info "  Elasticsearch: kubectl port-forward -n ${KUBE_NAMESPACE} svc/elasticsearch 9200:9200"
 info "────────────────────────────────────────────────────────────────"
 echo ""

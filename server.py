@@ -8,6 +8,7 @@ import uuid
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
+import telemetry
 from model_loader import ModelLoader
 
 LOG_DIR = os.getenv("LOG_DIR", os.path.join(os.path.dirname(__file__), "logs"))
@@ -59,6 +60,8 @@ class TranscriptionResponse(BaseModel):
     text: str
 
 
+telemetry.init_telemetry(app)
+
 model_loader = ModelLoader()
 INSTANCE_ID = str(uuid.uuid4())
 
@@ -67,7 +70,8 @@ def _load_model_background():
     """Load model in background thread to avoid blocking startup."""
     try:
         logger.info("Loading model in background...")
-        model_loader.load()
+        with telemetry.span("model.load"):
+            model_loader.load()
         logger.info("Model loaded successfully")
     except Exception as e:
         logger.error(f"Failed to load model: {e}")
@@ -81,11 +85,13 @@ async def startup_event():
 
 @app.get("/health")
 async def health_check():
+    telemetry.count_request("/health")
     return {"status": "healthy", "loaded": model_loaded, "instance_id": INSTANCE_ID}
 
 
 @app.get("/ready")
 async def ready_check():
+    telemetry.count_request("/ready")
     if model_loader.is_ready:
         return {"status": "ready"}
     raise HTTPException(status_code=503, detail="Model not loaded")
@@ -93,6 +99,7 @@ async def ready_check():
 
 @app.get("/v1/models")
 async def list_models():
+    telemetry.count_request("/v1/models")
     return ModelList(
         data=[
             Model(
@@ -130,6 +137,8 @@ async def create_transcription(
         description="Имя модели для транскрипции",
     ),
 ):
+    telemetry.count_request("/v1/audio/transcriptions")
+
     if model != MODEL_NAME:
         raise HTTPException(status_code=400, detail=f"Model {model} not found")
 
@@ -143,7 +152,9 @@ async def create_transcription(
             temp_path = temp_file.name
 
         try:
-            transcription = model_loader.transcribe(temp_path)
+            with telemetry.span("transcription.process") as current:
+                current.set_attribute("audio.filename", file.filename)
+                transcription = model_loader.transcribe(temp_path)
             logger.debug(f"Transcription result: {transcription}")
             return transcription
         finally:

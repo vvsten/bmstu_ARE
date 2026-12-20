@@ -1,0 +1,56 @@
+{{- if .Values.grafana.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      containers:
+        - name: grafana
+          image: "{{ .Values.grafana.image.repository }}:{{ .Values.grafana.image.tag }}"
+          env:
+            - {name: GF_SECURITY_ADMIN_USER,     value: "{{ .Values.grafana.adminUser }}"}
+            - {name: GF_SECURITY_ADMIN_PASSWORD, value: "{{ .Values.grafana.adminPassword }}"}
+            - {name: GF_USERS_ALLOW_SIGN_UP,     value: "false"}
+          ports:
+            - {containerPort: {{ .Values.grafana.port }}, name: http}
+          volumeMounts:
+            - {name: datasources, mountPath: /etc/grafana/provisioning/datasources}
+{{- if .Values.alerting.enabled }}
+            - {name: alerting,    mountPath: /etc/grafana/provisioning/alerting}
+{{- end }}
+          readinessProbe:
+            httpGet: {path: /api/health, port: {{ .Values.grafana.port }}}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 20
+          resources:
+            requests: {memory: 128Mi, cpu: 100m}
+            limits:   {memory: 512Mi, cpu: 500m}
+      volumes:
+        - name: datasources
+          configMap:
+            name: grafana-provisioning
+            items:
+              - {key: datasources.yaml, path: datasources.yaml}
+{{- if .Values.alerting.enabled }}
+        - name: alerting
+          configMap:
+            name: grafana-provisioning
+            items:
+              - {key: contact-points.yaml, path: contact-points.yaml}
+              - {key: policies.yaml,       path: policies.yaml}
+              - {key: rules.yaml,          path: rules.yaml}
+{{- end }}
+{{- end }}
